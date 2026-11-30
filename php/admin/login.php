@@ -1,5 +1,14 @@
 <?php
 
+$carpetaPadre = dirname(__DIR__);
+$rutaConexion = $carpetaPadre . '/php/conexion.php';
+
+if (!is_file($rutaConexion)) {
+    $rutaConexion = $carpetaPadre . '/conexion.php';
+}
+
+require_once $rutaConexion;
+
 ini_set('session.use_strict_mode', '1');
 
 session_set_cookie_params([
@@ -9,6 +18,7 @@ session_set_cookie_params([
 ]);
 
 session_start();
+header('Cache-Control: no-store');
 
 $error = '';
 $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
@@ -35,20 +45,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (is_string($usuario) && is_string($contrasena)
         && strlen($usuario) <= 50 && strlen($contrasena) <= 72) {
         try {
-            $conexion = new PDO(
-                'mysql:host=127.0.0.1;port=3306;dbname=zagari;charset=utf8mb4',
-                'root',
-                '',
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-            );
+            $conexion = conectarBaseDatos();
 
             $consulta = $conexion->prepare(
                 'SELECT id, usuario, contrasena_hash
                  FROM administradores
-                 WHERE usuario = :usuario'
+                 WHERE usuario = ?'
             );
-            $consulta->execute(['usuario' => trim($usuario)]);
-            $admin = $consulta->fetch(PDO::FETCH_ASSOC);
+
+            $usuario = trim($usuario);
+            $consulta->bind_param('s', $usuario);
+            $consulta->execute();
+
+            $admin = $consulta->get_result()->fetch_assoc();
 
             if ($admin && password_verify($contrasena, $admin['contrasena_hash'])) {
                 session_regenerate_id(true);
@@ -59,9 +68,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: login.php', true, 303);
                 exit;
             }
-        } catch (PDOException $excepcion) {
+        } catch (mysqli_sql_exception $excepcion) {
             error_log($excepcion->getMessage());
-            $error = 'No se pudo conectar con la base de datos.';
+            $error = 'No se pudo consultar la base de datos. Revisa que MySQL esté encendido.';
         }
     }
 }
@@ -78,7 +87,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <h1>Administración de ZAGARI</h1>
 
         <?php if (isset($_SESSION['admin_id'])): ?>
-            <p>Sesión iniciada como <strong><?= htmlspecialchars($_SESSION['admin_usuario'], ENT_QUOTES, 'UTF-8') ?></strong>.</p>
+            <p>
+                Sesión iniciada como
+                <strong><?= htmlspecialchars($_SESSION['admin_usuario'], ENT_QUOTES, 'UTF-8') ?></strong>.
+            </p>
 
             <p><a href="productos.php">Administrar productos</a></p>
 
@@ -96,7 +108,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <p>
                     <label for="usuario">Usuario</label>
-                    <input id="usuario" name="usuario" autocomplete="username" maxlength="50" required>
+                    <input id="usuario" name="usuario" autocomplete="username"
+                           maxlength="50" required>
                 </p>
 
                 <p>

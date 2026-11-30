@@ -1,24 +1,27 @@
 <?php
 
+require_once __DIR__ . '/conexion.php';
+
 header('Content-Type: application/json; charset=UTF-8');
 
 try {
-    $conexion = new PDO(
-        'mysql:host=127.0.0.1;port=3306;dbname=zagari;charset=utf8mb4',
-        'root',
-        '',
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    $conexion = conectarBaseDatos();
+
+    $resultado = $conexion->query(
+        'SELECT slug, nombre, descripcion, categoria, imagen
+         FROM productos
+         ORDER BY id'
     );
 
-    $consulta = $conexion->query(
-        'SELECT slug, nombre, descripcion, categoria, imagen FROM productos ORDER BY id'
-    );
-
-    $productos = $consulta->fetchAll(PDO::FETCH_ASSOC);
+    $productos = $resultado->fetch_all(MYSQLI_ASSOC);
 
     echo json_encode($productos, JSON_UNESCAPED_UNICODE);
-} catch (PDOException $error) {
+} catch (mysqli_sql_exception $error) {
     error_log($error->getMessage());
     http_response_code(500);
-    echo json_encode(['error' => 'No se pudieron consultar los productos.']);
+
+    echo json_encode(
+        ['error' => 'No se pudieron consultar los productos.'],
+        JSON_UNESCAPED_UNICODE
+    );
 }
