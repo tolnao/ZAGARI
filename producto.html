@@ -220,7 +220,69 @@
         
 
     </script>
-    
+<script>
+    async function cargarDetalleZagari() {
+        const id = new URLSearchParams(window.location.search).get('id');
+
+        if (!id) {
+            return;
+        }
+
+        const titulo = document.querySelector('.informacion-producto h2');
+        const descripcion = document.querySelector('.descripcion-producto');
+        const galeria = document.querySelector('.galeria');
+        const subtitulo = document.querySelector('.informacion-producto h3');
+        const consulta = document.querySelector('.caja-consulta');
+        const imagen = document.getElementById('imagenGrande');
+        const [miniatura, ...miniaturasRepetidas] =
+            galeria.querySelectorAll('.miniatura');
+
+        titulo.textContent = 'Cargando producto…';
+        descripcion.textContent = '';
+        galeria.style.display = 'none';
+        subtitulo.style.display = 'none';
+        consulta.style.display = 'none';
+
+        try {
+            const respuesta = await fetch(
+                `php/producto-catalogo.php?id=${encodeURIComponent(id)}`,
+                { cache: 'no-store' }
+            );
+
+            if (respuesta.status === 404 || respuesta.status === 400) {
+                titulo.textContent = 'Producto no encontrado';
+                return;
+            }
+
+            if (!respuesta.ok) {
+                throw new Error('No se pudo cargar el producto.');
+            }
+
+            const producto = await respuesta.json();
+
+            titulo.textContent = producto.nombre;
+            document.title = `${producto.nombre} | ZAGARI`;
+            descripcion.textContent = producto.descripcion;
+
+            imagen.src = producto.imagen;
+            imagen.alt = producto.nombre;
+            miniatura.src = producto.imagen;
+            miniatura.alt = producto.nombre;
+            miniaturasRepetidas.forEach(elemento => elemento.remove());
+
+            galeria.style.display = '';
+            subtitulo.style.display = '';
+            consulta.style.display = '';
+        } catch (error) {
+            titulo.textContent = 'No se pudo cargar el producto';
+            descripcion.textContent = 'Recarga la página para intentarlo de nuevo.';
+            console.error(error);
+        }
+    }
+
+    cargarDetalleZagari();
+</script>
+
 <script src="js/compartir.js"></script>
 
 <script src="js/catalogo.js"></script>
